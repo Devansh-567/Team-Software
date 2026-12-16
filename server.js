@@ -38,7 +38,11 @@ let x=u.find(v=>v.email===email);
 if(!x)u.push(x={id:crypto.randomUUID(),email,role,name:email.split('@')[0],active:false,v:0});
 Object.assign(x,{token:hash(token),exp:Date.now()+864e5*2});
 });
-await mail(email,subject,`Open this link within 48 hours to set your password:\n${e.APP_URL}/#token=${token}`);
+notify(
+    email,
+    subject,
+    `Open this link within 48 hours to set your password:\n${e.APP_URL}/#token=${token}`
+);
 }
 const app=express();
 app.set('trust proxy',1);
@@ -228,4 +232,7 @@ await seed(db,M,STUDENT.id);
 if(admin&&!(await db.load('users')).some(u=>u.password&&u.id!==TEST.id&&u.id!==STUDENT.id))await sendLink(admin,'head','Set up your head account');
 const tick=()=>remind().catch(x=>console.error(x.message));
 setInterval(tick,36e5);tick();
-app.listen(e.PORT||3000);
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on port ${PORT}`);
+});
