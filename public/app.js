@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),head=$('header'),nav=$('nav'),main=$('main'),dlg=$('dialog');
-let me,view='dashboard',mode='Table';
+let me,view='home',mode='Table';
 const h=(t,p={},...c)=>{const n=Object.assign(document.createElement(t),p);n.append(...c.flat(Infinity).filter(x=>x!=null));return n};
 const label=s=>s.replace(/_/g,' ');
 const parse=f=>{const [,k,r,t,o]=f.match(/^(\w+)(\*)?(?::(\w+))?(?:=(.*))?$/);return{k,r:!!r,t:t||'text',o:o?.split('|')}};

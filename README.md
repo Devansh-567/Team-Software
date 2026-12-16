@@ -9,3 +9,7 @@
 5. ADMIN_EMAIL receives the head invitation. Test data in `./data` is not copied to Drive.
 
 Demo data sits in the "Demo research project". A head creates projects under "Team and projects" and invites members to each one. Start from a fresh folder when upgrading a test copy.
+
+# Roles
+Admin: everything, plus the Administration page (accounts, projects). Head: creates projects, invites members, assigns work, approves reviews and leave, posts announcements. Student: own work only; work the head assigned must be submitted for review and cannot be self-completed or deleted.
+Press Ctrl+K (or use Search) to find anything.

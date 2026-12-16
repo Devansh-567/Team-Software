@@ -11,6 +11,7 @@ const [,k,,type,o]=f.match(/^(\w+)(\*)?(?::(\w+))?(?:=(.*))?$/),opts=o?.split('|
 x[k]=k==='title'?title:type==='hidden'?'':k==='subtasks'?'[x] Plan the work\n[ ] Collect data':k==='bucket'?['Experiment','Review','Writing'][i%3]:opts?(i===0&&opts.includes('Completed')?'Completed':opts[i%opts.length]):type==='date'?day(m==='attendance'?-i:['due','deadline','end','to'].includes(k)?i*6+2:m==='leaves'?i*6:-i*9):type==='number'?(k==='hours'?8+i%3:k==='year'?+day(0).slice(0,4):i+3):type==='url'?'https://example.com':type==='email'?'contact@example.com':type==='rows'?'Sample preparation|Supervisor|Repeat the measurement|Due next week':`Sample ${k.replace(/_/g,' ')}`;
 }
 if(m==='workplan'){const n=i*3+1;Object.assign(x,{kind:'Package',parent:'',sr_no:i+1,months:[n,n+1,n+2].join()});l.push({...x,id:x.id+'a',kind:'Activity',parent:x.id,title:title+' trials'})}
+if(m==='tasks'){x.assignedBy='test-admin';if(i===1)x.status='Under Review'}
 l.push(x);
 }));
 }

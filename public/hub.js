@@ -19,7 +19,7 @@ const setDue=(i,d)=>patch(i,{[SOURCES[i.m][2]||'due']:d});
 const tag=t=>h('span',{className:'tag '+t.replace(/ /g,'-')},t);
 const open_=i=>btn(i.title,()=>edit(i.m,i.r,i.mine),'link');
 function statusPick(i){
-const s=select('status',ST,i.s);s.disabled=!i.mine;
+const s=select('status',ST.filter(s=>s!=='Completed'||i.s===s||me.user.role!=='student'||!i.r.assignedBy),i.s);s.disabled=!i.mine;
 s.onchange=run(async()=>{await setStatus(i,s.value);await hub()});return s;
 }
 function draggable(node,i){if(i.mine){node.draggable=true;node.ondragstart=e=>e.dataTransfer.setData('text',i.id)}return node}

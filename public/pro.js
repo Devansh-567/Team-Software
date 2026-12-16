@@ -8,7 +8,7 @@ const field=(t,el)=>h('label',{},t,el);
 const inp=(type,value='',p={})=>h('input',{type,value,...p});
 const save=async()=>{dlg.close();await render();toast('Saved')};
 async function render(){
-const views={dashboard:['Analytics',analytics],reports:['Reports',reports],tasks:['Task Hub',hub],workplan:['Workplan',workplan],team:['Team',team]};
+const views={home:['Home',home],admin:['Administration',adminPage],account:['My account',account],dashboard:['Analytics',analytics],reports:['Reports',reports],tasks:['Task Hub',hub],workplan:['Workplan',workplan],team:['Team',team]};
 if(!me.project)view='team';
 const [title,draw]=views[view]||[me.modules[view].label,()=>list(view)];
 const hours=me.project?(await api('attendance')).filter(a=>a.date===today()&&a.owner===me.user.id).reduce((n,a)=>n+ +a.hours,0):0;

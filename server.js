@@ -106,7 +106,7 @@ app.post('/api/users/:id/remove',async(q,r)=>{
 head(q);if(q.params.id===q.user.id)fail(400,'You cannot remove yourself');
 await db.update('projects',l=>{delete l.find(p=>p.id===q.project.id).members[q.params.id]});r.json({});
 });
-const mod=q=>!q.project?fail(400,'Create a project first'):Object.hasOwn(M,q.params.m)?M[q.params.m]:fail(404,'Unknown section');
+const mod=q=>!q.project?fail(400,'Create a project first'):Object.hasOwn(M,q.params.m)?(M[q.params.m].lead&&q.method!=='GET'&&q.user.role==='student'?fail(403,'Only the head can change this'):M[q.params.m]):fail(404,'Unknown section');
 const own=(q,x)=>x&&x.project===q.project.id&&(q.user.role!=='student'||x.owner===q.user.id)?x:fail(404,'Not found or not yours');
 function clean(def,body){
 const o={};
@@ -128,19 +128,58 @@ const row=await db.update(q.params.m,l=>{
 let x;
 if(q.params.id)x=own(q,l.find(v=>v.id===q.params.id));
 else l.push(x={id:crypto.randomUUID(),owner:q.user.id,project:q.project.id,files:[]});
-const was=x.owner;
+const was=x.owner,student=q.user.role==='student';
+if(student&&x.assignedBy&&data.status!==x.status&&['Completed','Published','Accepted'].includes(data.status))fail(403,'Submit this for review. The head approves completion.');
+if(student)delete x.approval;
 Object.assign(x,data,{owner:to?to.id:x.owner,updated:new Date().toISOString()});
 x.assigned=x.owner!==q.user.id&&(!q.params.id||was!==x.owner);
+if(x.assigned)x.assignedBy=q.user.id;
 return x;
 });
+await log(q,q.params.id?'updated':'added',row);
+if(q.params.m==='announcements'&&!q.params.id)for(const u of await members(q))if(u.active&&u.id!==q.user.id)notify(u.email,row.title,`${row.message}\n${e.APP_URL}`);
 if(row.assigned)notify(to.email,'New item assigned',`${q.user.name} assigned you "${row.title||row.date}" in ${M[q.params.m].label}.\n${e.APP_URL}`);
 r.json(row);
 }
+const log=(q,action,x)=>db.update('activity',l=>{l.unshift({project:q.project.id,by:q.user.name,action,section:M[q.params.m].label,title:x.title||x.date||'',at:new Date().toISOString()});l.length=Math.min(l.length,500)});
+app.get('/api/x/activity',async(q,r)=>{head(q);r.json((await db.load('activity')).filter(x=>x.project===q.project?.id).slice(0,30))});
+app.post('/api/account',strict,async(q,r)=>{
+const {name,current,password}=q.body;let pw;
+if(password){
+if(q.user.id===TEST.id||q.user.id===STUDENT.id)fail(400,'Test account passwords are fixed');
+if(typeof password!=='string'||password.length<10||Buffer.byteLength(password)>72)fail(400,'Use 10 to 72 characters');
+if(!await bcrypt.compare(String(current),q.user.password||(await db.load('users')).find(u=>u.id===q.user.id).password))fail(400,'Current password is wrong');
+pw=await bcrypt.hash(password,12);
+}
+const u=await db.update('users',l=>{const x=l.find(v=>v.id===q.user.id);x.name=String(name||x.name).trim().slice(0,80);if(pw){x.password=pw;x.v++}return x});
+session(r,u);
+});
+const admin_=q=>{if(q.account!=='admin')fail(403,'Administrator only')};
+app.get('/api/x/admin',async(q,r)=>{admin_(q);r.json({users:(await db.load('users')).map(pub),projects:(await db.load('projects')).map(p=>({id:p.id,name:p.name,count:Object.keys(p.members).length}))})});
+app.post('/api/admin/users/:id',async(q,r)=>{admin_(q);
+if(q.params.id===q.user.id)fail(400,'You cannot disable yourself');
+await db.update('users',l=>{const x=l.find(u=>u.id===q.params.id&&u.password);if(!x)fail(400,'This invitation is still pending');x.active=!x.active;x.v++;x.token=null});r.json({});
+});
+app.post('/api/admin/projects/:id',async(q,r)=>{admin_(q);
+await db.update('projects',l=>{const i=l.findIndex(p=>p.id===q.params.id);if(i<0)fail(404,'No project');const name=String(q.body.name||'').trim().slice(0,100);if(q.body.remove)l.splice(i,1);else if(name)l[i].name=name});r.json({});
+});
+app.post('/api/:m/:id/review',async(q,r)=>{
+head(q);mod(q);const ok=q.body.decision==='approve',m=q.params.m;
+const x=await db.update(m,l=>{const v=own(q,l.find(y=>y.id===q.params.id));
+if(m==='leaves')v.approval=ok?'Approved':'Declined';
+else Object.assign(v,{status:ok?(m==='publications'?'Published':'Completed'):(m==='publications'?'Revision':m==='workplan'?'In Progress':'In Progress'),stage:ok?'Completed':'In Progress',updated:new Date().toISOString()});
+(v.comments||=[]).push({by:q.user.name,text:(ok?'Approved. ':'Sent back. ')+String(q.body.note||'').slice(0,500),at:new Date().toISOString()});return v});
+await log(q,ok?'approved':'sent back',x);
+const u=(await db.load('users')).find(v=>v.id===x.owner&&v.active);
+if(u)notify(u.email,ok?'Approved':'Changes requested',`${x.title}\n${q.body.note||''}\n${e.APP_URL}`);
+r.json(x);
+});
 app.post('/api/:m',save);
 app.put('/api/:m/:id',save);
 app.delete('/api/:m/:id',async(q,r)=>{
 mod(q);
-const x=await db.update(q.params.m,l=>{const i=l.findIndex(v=>v.id===q.params.id);own(q,l[i]);return l.splice(i,1)[0]});
+const x=await db.update(q.params.m,l=>{const i=l.findIndex(v=>v.id===q.params.id);own(q,l[i]);if(q.user.role==='student'&&l[i].assignedBy)fail(403,'Only the head can delete assigned work');return l.splice(i,1)[0]});
+await log(q,'deleted',x);
 await Promise.all(x.files.map(f=>db.trash(f.id)));r.json({});
 });
 app.post('/api/:m/:id/comments',async(q,r)=>{
