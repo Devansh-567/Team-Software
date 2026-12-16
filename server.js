@@ -228,7 +228,38 @@ if(!prod){
 await db.update('users',l=>{const i=l.findIndex(u=>u.id===STUDENT.id);if(i>=0)l.splice(i,1);l.push({...STUDENT,password:testHash,name:'Demo Student',role:'student',active:true,v:0})});
 await db.update('projects',l=>{if(!l.some(p=>p.id==='demo'))l.push({id:'demo',name:'Demo research project',members:{[TEST.id]:'head',[STUDENT.id]:'student'}})});
 await seed(db,M,STUDENT.id);
-}else await db.update('users',l=>{const i=l.findIndex(u=>u.id===STUDENT.id);if(i>=0)l.splice(i,1)});
+}else {
+    await db.update('users',l=>{
+        const accounts = [
+            {
+                ...TEST,
+                password: testHash,
+                name: 'Super Admin',
+                role: 'admin',
+                active: true,
+                v: 0
+            },
+            {
+                ...STUDENT,
+                password: testHash,
+                name: 'Demo Student',
+                role: 'student',
+                active: true,
+                v: 0
+            }
+        ];
+
+        for (const account of accounts) {
+            const existing = l.find(u => u.id === account.id);
+
+            if (existing) {
+                Object.assign(existing, account);
+            } else {
+                l.push(account);
+            }
+        }
+    });
+}
 if(admin&&!(await db.load('users')).some(u=>u.password&&u.id!==TEST.id&&u.id!==STUDENT.id))await sendLink(admin,'head','Set up your head account');
 const tick=()=>remind().catch(x=>console.error(x.message));
 setInterval(tick,36e5);tick();
